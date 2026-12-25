@@ -51,6 +51,11 @@ h3 { font-size:23px; margin:14px 0 0; border-top:1px dashed #bdc7d4; padding-top
 details { padding:18px 20px; border-top:1px solid var(--line) }
 summary { margin-bottom:4px }
 footer { padding:22px 0 }
+.presets,.file-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.presets { margin:18px 0 18px }
+#import-error { min-height:0; color:#b42e1f; font-weight:700 }
+#import-error,code { overflow-wrap:anywhere }
+#import-error:empty { display:none }
 @media(max-width:900px) {
   .grid { grid-template-columns:1fr }
   .hero,footer { flex-direction:column; align-items:start; gap:16px }
@@ -58,6 +63,7 @@ footer { padding:22px 0 }
   .primary { width:100% }
   header small { font-size:10px }
   .row,.summary { flex-wrap:wrap }
+  .file-actions { align-items:start }
   ol { padding:0 10px }
   li button { padding:5px 8px }
   .actions { padding:14px 10px; gap:5px }

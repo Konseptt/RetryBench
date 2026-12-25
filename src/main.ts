@@ -1,10 +1,12 @@
 import './style.css'
-import { created, paid, cancelled, fixture, type Delivery } from './engine'
+import { created, paid, cancelled, fixture, parseFixture, presets, readEvents, type Delivery } from './engine'
 
 const app = document.querySelector('main')!
 let events: Delivery[] = [created, paid]
 let handler: 'naive' | 'fixed' = 'naive'
 let dragIndex = -1
+let importError = ''
+const safe = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 
 function render() {
   const results = fixture(events)
@@ -21,6 +23,12 @@ function render() {
       <p>Retry the payment webhook, then switch handlers to compare the slips.</p></div>
       <button id="retry" class="primary"><span aria-hidden="true">↻</span> Retry delivery</button>
     </section>
+    <section class="presets" aria-label="Quick scenarios">
+      <button id="preset-duplicate">Duplicate payment delivery · naive 2, fixed 1</button>
+      <button id="preset-cancel">Cancellation before shipment · 0 slips</button>
+      <button id="preset-conflict">Conflicting event ID reuse</button>
+    </section>
+    <p id="import-error" role="alert"></p>
     <div class="grid">
       <section class="panel">
         <div class="row"><h2>Delivery queue</h2><button id="reset">Reset</button></div>
@@ -29,7 +37,7 @@ function render() {
         <ol>${events.map((event, i) => `
           <li draggable="true" data-index="${i}">
             <span class="grip" aria-hidden="true">⠿</span>
-            <div><b>${event.type}</b><code>${event.id} · rev ${event.revision}</code></div>
+            <div><b>${safe(event.type)}</b><code>${safe(event.id)} · rev ${event.revision}</code></div>
             ${[-1, 1].map(step => `<button data-step="${step}" aria-label="Move delivery ${i + 1} ${step < 0 ? 'up' : 'down'}"
               ${events[i + step] ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`).join('')}
           </li>`).join('')}</ol>
@@ -55,23 +63,28 @@ function render() {
             <article>
               <div><small>SHIPMENT SLIP</small><b>#${String(i + 1).padStart(2, '0')}</b></div>
               <h3>RB-1042</h3>Studio headphones × 1
-              <div class="barcode"></div><code>${entry.eventId} · delivery ${entry.delivery}</code>
+              <div class="barcode"></div><code>${safe(entry.eventId)} · delivery ${entry.delivery}</code>
             </article>`).join('') || '<b>Cancelled before payment arrived.</b>'}</div>
           <p class="${duplicate ? 'bad' : ''}">${duplicate ? 'Duplicate shipment detected. Switch to Fixed.' :
             stopped ? 'Cancellation stops future shipments.' :
             handler === 'fixed' ? 'The ledger allows one shipment per order.' : 'Each payment delivery prints a new slip.'}</p>
         </div>
         <details ${open ? 'open' : ''}><summary>Side-effect ledger</summary>
-          ${ledger.map((e, i) => `<code>Delivery ${e.delivery} · ${e.eventId} · Ship #${i + 1}</code>`).join('') || 'No shipments recorded.'}
+          ${ledger.map((e, i) => `<code>Delivery ${e.delivery} · ${safe(e.eventId)} · Ship #${i + 1}</code>`).join('') || 'No shipments recorded.'}
         </details>
       </section>
     </div>
     <footer><span>Local replay · No real orders or payments</span>
-      <button id="export">↓ &nbsp;Export regression fixture</button></footer>`
+      <div class="file-actions"><button id="import">Load regression fixture (.json)</button><input id="fixture-file" type="file" accept=".json,application/json" hidden>
+      <button id="export">↓ &nbsp;Export regression fixture</button></div></footer>`
+  const errorAlert = app.querySelector<HTMLElement>('#import-error')!
+  errorAlert.textContent = importError
+  if (importError) errorAlert.scrollIntoView({ block: 'nearest' })
 }
 
 function move(from: number, to: number) {
   if (!events[from] || !events[to]) return
+  importError = ''
   events.splice(to, 0, events.splice(from, 1)[0])
   render()
   app.querySelector<HTMLButtonElement>(`[data-index="${to}"] button:enabled`)?.focus()
@@ -82,12 +95,21 @@ app.onclick = e => {
   if (!button) return
   const index = Number(button.closest('li')?.dataset.index)
   if (button.dataset.step) return move(index, index + Number(button.dataset.step))
+  if (!['import', 'export', 'preset-conflict'].includes(button.id)) importError = ''
   switch (button.id) {
     case 'retry': events.push(paid); break
     case 'new': events.push({ ...paid, id: `evt_${200 + events.length}` }); break
     case 'cancel': events.push(cancelled); break
-    case 'reset': events = [created, paid]; handler = 'naive'; break
+    case 'reset': events = [created, paid]; handler = 'naive'; importError = ''; break
     case 'fixed': case 'naive': handler = button.id; break
+    case 'preset-duplicate': events = readEvents([...presets.duplicate]); handler = 'naive'; importError = ''; break
+    case 'preset-cancel': events = readEvents([...presets.cancel]); handler = 'fixed'; importError = ''; break
+    case 'preset-conflict':
+      try { readEvents([...presets.conflict]) }
+      catch (error) { importError = error instanceof Error ? error.message : 'Invalid fixture' }
+      render()
+      return
+    case 'import': app.querySelector<HTMLInputElement>('#fixture-file')!.click(); return
     case 'export': {
       const link = document.createElement('a')
       link.href = URL.createObjectURL(new Blob([JSON.stringify(fixture(events), null, 2)], { type: 'application/json' }))
@@ -99,6 +121,24 @@ app.onclick = e => {
   }
   render()
   document.getElementById(button.id)?.focus({ preventScroll: true })
+}
+
+app.onchange = async event => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  input.value = ''
+  try {
+    if (file.size > 1_000_000) throw new Error('Fixture exceeds the 1 MB import limit')
+    const imported = parseFixture(await file.text())
+    events = imported.events
+    importError = ''
+    render()
+    app.querySelector<HTMLElement>('.grid')!.scrollIntoView({ block: 'start' })
+  } catch (error) {
+    importError = error instanceof Error ? error.message : 'Invalid regression fixture'
+    render()
+  }
 }
 
 app.ondragstart = e => {

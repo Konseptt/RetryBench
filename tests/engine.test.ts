@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cancelled, created, fixture, paid, readEvents } from '../src/engine'
+import { cancelled, created, fixture, paid, parseFixture, presets, readEvents, readFixture } from '../src/engine'
 
 test.each([
   ['duplicate delivery', paid],
@@ -46,10 +46,42 @@ test('a fixture stays replayable after its source queue changes', () => {
 })
 
 test('reject a blank imported event ID', () => {
-  expect(() => readEvents([{ ...paid, id: ' \t' }])).toThrow('Invalid')
+  expect(() => readEvents([{ ...paid, id: ' \t' }])).toThrow('non-blank')
 })
 
 test('one event ID cannot represent both payment and cancellation', () => {
-  expect(() => readEvents([paid, { ...cancelled, id: paid.id }])).toThrow('Invalid')
+  expect(() => readEvents([paid, { ...cancelled, id: paid.id }])).toThrow('conflicting event types')
   expect(readEvents([cancelled, cancelled])).toEqual([cancelled, cancelled])
+})
+
+test('quick scenario queues produce their advertised shipment counts', () => {
+  const duplicateEvents = readEvents([...presets.duplicate])
+  expect(new Set(duplicateEvents.map(event => event.id)).size).toBe(duplicateEvents.length)
+  const duplicate = fixture(duplicateEvents)
+  expect([duplicate.naive.ledger.length, duplicate.fixed.ledger.length]).toEqual([2, 1])
+  expect(fixture(readEvents([...presets.cancel])).fixed.ledger).toHaveLength(0)
+  expect(() => readEvents([...presets.conflict])).toThrow(/conflicting event types/)
+})
+
+test('accepts and recomputes a full export while preserving repeated deliveries', () => {
+  const exported = fixture(readEvents([...presets.duplicate]))
+  expect(readFixture(JSON.parse(JSON.stringify(exported)))).toEqual(exported)
+  expect(readFixture({ ...exported, naive: { ...exported.naive, ledger: [...exported.naive.ledger] } }).events).toHaveLength(3)
+})
+
+test.each([
+  ['missing fixed state', ({ events, naive }: ReturnType<typeof fixture>) => ({ events, naive })],
+  ['missing nested ledger field', (value: ReturnType<typeof fixture>) => ({ ...value, fixed: { ...value.fixed, ledger: [{ delivery: 2 }] } })],
+  ['mismatched recomputed result', (value: ReturnType<typeof fixture>) => ({ ...value, naive: { ...value.naive, cancelled: true } })],
+] as const)('rejects invalid full fixture: %s', (_, mutate) => {
+  expect(() => readFixture(mutate(fixture([created, paid])))).toThrow()
+})
+
+test('import rejects blank IDs and conflicting reuse with specific errors', () => {
+  expect(() => readFixture(fixture([{ ...paid, id: '  ' }]))).toThrow(/non-blank/)
+  expect(() => readFixture(fixture([paid, { ...cancelled, id: paid.id }]))).toThrow(/conflicting event types/)
+})
+
+test('reports malformed JSON clearly', () => {
+  expect(() => parseFixture('{')).toThrow('Malformed JSON')
 })

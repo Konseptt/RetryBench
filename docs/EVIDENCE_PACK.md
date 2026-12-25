@@ -42,3 +42,22 @@ Goal: guard the exported fixture and deploy only verified builds.
 Prompt: audit runtime, add CI, Pages and a runnable regression example.
 Review: distinguish a new event ID from a new payment. Extend the smoke test
 through cancellation, reorder, rerun and download; replay the actual JSON.
+
+`7181f62` — [GitHub Actions verification and deployment](https://github.com/Konseptt/RetryBench/actions/runs/51823265660):
+`verify` success, `deploy` success. Local Node v24.21.0, npm 11.19.0:
+
+| Command | Observed result |
+| --- | --- |
+| `npm test` | 1 file passed; 7 tests passed (7) |
+| `npm run smoke` (NO_COLOR unset) | 1 passed (8.6s); no browser errors or warnings |
+| `npm run build` | TypeScript passed; Vite transformed 6 modules; JS 5.80 kB, CSS 3.50 kB |
+| `npm audit` | found 0 vulnerabilities |
+| `git push` | `6c681c7..7181f62 main -> main` |
+
+Live Chromium check on [Pages](https://konseptt.github.io/RetryBench/):
+HTTP 200. Initial 1 slip, retry 2, fixed 1, drag cancellation to first 0.
+No horizontal overflow at 375 × 800. All counts refer to simulated effects.
+
+For the contest, retain original Codex session records for any follow-up work,
+including actual model, effort selection, rationale, prompt and test result.
+This log cannot establish those settings retroactively.

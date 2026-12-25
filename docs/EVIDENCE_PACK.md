@@ -17,3 +17,11 @@ Goal: expose duplicate shipments and prevent them on the same schedule.
 Prompt: implement naive and guarded reducers, replay and JSON fixtures.
 Payment success triggers shipment. Order revisions are synthetic and monotonic
 at the source. The ledger records delivery position as well as event ID.
+`db0e4fc` — `npx tsc`: exit 0. Node probe of `fixture([paid,paid])`:
+ledger lengths `2 1`.
+
+## 3. Test
+
+Goal: make the failure reproducible. Prompt: test ID changes, stale revisions,
+cancellation order, deterministic JSON and the browser retry flow.
+The naive tests assert the observed violation so the suite can stay green.

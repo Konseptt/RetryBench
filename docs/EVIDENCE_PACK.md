@@ -61,3 +61,51 @@ No horizontal overflow at 375 × 800. All counts refer to simulated effects.
 For the contest, retain original Codex session records for any follow-up work,
 including actual model, effort selection, rationale, prompt and test result.
 This log cannot establish those settings retroactively.
+
+## Authentic Codex CLI Session
+
+**2026-12-25** · Codex CLI 0.180.0 · `gpt-6-luna` · reasoning effort `low`
+· provider `headroom` · read-only review. Low effort suited three localized
+failures with explicit assertions. This session covers the follow-up review only.
+
+**Prompt summary:** Inspect AGENTS.md, the engine and three uncommitted regressions.
+Diagnose failures and suggest a minimal patch preserving duplicate retries.
+
+Codex identified array aliasing, whitespace IDs and conflicting event types.
+OpenCode (GPT-6.3 Astra, effort unavailable) wrote the tests, ran the commands
+and applied the fix. Codex suggested `[...events]`; that would retain shared
+objects. The regression edits an event too, so the fix copies each flat event.
+Repeated cancellations with the same ID and type remain valid.
+
+**Before fix** (`c4ab7bc` plus new tests), `npm test`, exit 1. Output excerpts:
+
+```text
+❯ tests/engine.test.ts (10 tests | 3 failed) 21ms
+  × a fixture stays replayable after its source queue changes 8ms
+  × reject a blank imported event ID 3ms
+  × one event ID cannot represent both payment and cancellation 1ms
+
+AssertionError: expected [ { id: 'edited', …(2) }, …(1) ] to deeply equal [ { id: 'original', …(2) } ]
+AssertionError: expected [Function] to throw an error
+AssertionError: expected [Function] to throw an error
+
+Test Files  1 failed (1)
+     Tests  3 failed | 7 passed (10)
+```
+
+**After fix** `f58b84bde518fb30825724bf07793567382a6591` (tests and engine).
+Local output excerpts, all exit 0:
+
+```text
+npm test
+Test Files  1 passed (1)
+     Tests  10 passed (10)
+
+npm run build
+> tsc && vite build
+✓ 6 modules transformed.
+✓ built in 824ms
+
+npm run smoke
+1 passed (27.2s)
+```

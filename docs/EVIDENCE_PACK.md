@@ -109,3 +109,18 @@ npm run build
 npm run smoke
 1 passed (27.2s)
 ```
+
+## Codex CLI Implementation Session
+
+**2026-12-25** · Codex CLI 0.180.0 · `gpt-6-luna` · `medium` effort
+· provider `headroom` · commit `15995caa6d1fe71908c292bbac577cf8568dcf0a`.
+
+Codex implemented three presets and local JSON replay in `src/engine/index.ts`,
+`src/main.ts`, `src/style.css`, `tests/engine.test.ts` and `tests/retry.spec.ts`.
+Medium effort covered validation across the engine and browser. Review caught
+repeated IDs in the duplicate preset. Codex switched to distinct IDs, added
+an assertion and moved inline errors beside the presets.
+
+Final independent checks in OpenCode: `npm test` 17/17 passed;
+`npm run build` passed (291 ms); `npm run smoke` 1/1 passed (10.2 s),
+including download, reset, reload and malformed JSON recovery.

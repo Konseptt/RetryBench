@@ -32,3 +32,13 @@ Browser acceptance runs with the UI in stage 4.
 
 Goal: compare both counts and inspect the selected slips. Prompt: add retry,
 handler switch, ledger, reorder, rerun and export to the seeded order.
+`6c681c7` — `npm run smoke`: 1 passed (initial, retry, switch and ledger).
+`npm run build`: 6 modules transformed. Playwright inherited conflicting
+terminal color variables; the browser logged no warnings or errors.
+
+## 5. Review, document, ship and automate
+
+Goal: guard the exported fixture and deploy only verified builds.
+Prompt: audit runtime, add CI, Pages and a runnable regression example.
+Review: distinguish a new event ID from a new payment. Extend the smoke test
+through cancellation, reorder, rerun and download; replay the actual JSON.

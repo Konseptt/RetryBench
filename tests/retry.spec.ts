@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { fixture, readEvents } from '../src/engine'
 
 test('same deliveries, two naive slips, one fixed slip', async ({ page }) => {
   const issues: string[] = []
@@ -15,5 +17,15 @@ test('same deliveries, two naive slips, one fixed slip', async ({ page }) => {
   await expect(slips).toHaveCount(1)
   await page.getByText('Side-effect ledger').click()
   await expect(page.locator('details')).toContainText('evt_102')
+  await page.getByText('+ Cancellation').click()
+  await page.getByLabel('Move delivery 4 up').click()
+  await page.getByLabel('Move delivery 3 up').click()
+  await page.getByText('Rerun', { exact: true }).click()
+  await expect(slips).toHaveCount(0)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Export regression fixture/ }).click()
+  const snapshot = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(snapshot.events[1].type).toBe('order.cancelled')
+  expect(fixture(readEvents(snapshot.events))).toEqual(snapshot)
   expect(issues).toEqual([])
 })

@@ -25,3 +25,10 @@ ledger lengths `2 1`.
 Goal: make the failure reproducible. Prompt: test ID changes, stale revisions,
 cancellation order, deterministic JSON and the browser retry flow.
 The naive tests assert the observed violation so the suite can stay green.
+`5fbe772` — `npm test`: 7 passed (7); `npx tsc`: exit 0.
+Browser acceptance runs with the UI in stage 4.
+
+## 4. Build the interaction
+
+Goal: compare both counts and inspect the selected slips. Prompt: add retry,
+handler switch, ledger, reorder, rerun and export to the seeded order.

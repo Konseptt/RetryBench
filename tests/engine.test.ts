@@ -35,3 +35,21 @@ test('replay is deterministic across JSON round trips', () => {
 test('reject malformed imported events', () => {
   expect(() => readEvents([{ ...paid, revision: '2' }])).toThrow('Invalid')
 })
+
+test('a fixture stays replayable after its source queue changes', () => {
+  const queue = [{ ...paid, id: 'original' }]
+  const snapshot = fixture(queue)
+  queue[0].id = 'edited'
+  queue.push({ ...paid })
+  expect(snapshot.events).toEqual([{ ...paid, id: 'original' }])
+  expect(fixture(snapshot.events)).toEqual(snapshot)
+})
+
+test('reject a blank imported event ID', () => {
+  expect(() => readEvents([{ ...paid, id: ' \t' }])).toThrow('Invalid')
+})
+
+test('one event ID cannot represent both payment and cancellation', () => {
+  expect(() => readEvents([paid, { ...cancelled, id: paid.id }])).toThrow('Invalid')
+  expect(readEvents([cancelled, cancelled])).toEqual([cancelled, cancelled])
+})

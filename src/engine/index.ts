@@ -38,7 +38,8 @@ export function replay(events: readonly Delivery[], handler: typeof fixedHandler
   return events.reduce<State>(handler, { revision: 0, cancelled: false, ledger: [] })
 }
 
-export function fixture(events: readonly Delivery[]) {
+export function fixture(queue: readonly Delivery[]) {
+  const events = queue.map(event => ({ ...event }))
   return {
     events,
     naive: replay(events, naiveHandler),
@@ -48,10 +49,16 @@ export function fixture(events: readonly Delivery[]) {
 
 // JSON imports widen string literals. Validate them before calling either reducer.
 export function readEvents(events: unknown): Delivery[] {
-  if (!Array.isArray(events) || !events.every(e =>
-    e && typeof e.id === 'string' && e.id.length &&
-    [created.type, paid.type, cancelled.type].includes(e.type) &&
-    Number.isSafeInteger(e.revision) && e.revision > 0
-  )) throw new Error('Invalid RetryBench events')
+  if (!Array.isArray(events)) throw new Error('Invalid RetryBench events')
+  const types = new Map<string, Delivery['type']>()
+  for (const e of events) {
+    if (!e || typeof e.id !== 'string' || !e.id.trim() ||
+        ![created.type, paid.type, cancelled.type].includes(e.type) ||
+        !Number.isSafeInteger(e.revision) || e.revision <= 0 ||
+        (types.has(e.id) && types.get(e.id) !== e.type)) {
+      throw new Error('Invalid RetryBench events')
+    }
+    types.set(e.id, e.type)
+  }
   return events
 }
